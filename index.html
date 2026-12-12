@@ -67,15 +67,18 @@ textarea{height:140px;font:12px/1.3 monospace;margin-bottom:10px}
 <div id="m" data-act="close"></div>
 <script>
 const COLORS=['#2f9e77','#3b82c4','#e0a030','#d0453a','#8e5bc4','#e0709a','#6b7b8c'];
-const K='so_chi_tieu_hu_v1';
+const K='so_chi_tieu_hu_v1',GK='so_chi_tieu_gh_v1';
 let S=null,view=null,tmp={},pending=null,flt={k:'all',from:'',to:''};
+let G={token:'',repo:'',last:'',msg:''},ghBusy=false;
 try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+try{G=Object.assign(G,JSON.parse(localStorage.getItem(GK))||{})}catch(e){}
 if(!S||!Array.isArray(S.jars)){S={jars:[
  {id:'j1',name:'Thiết yếu',icon:'🏠',color:COLORS[0],tx:[]},
  {id:'j2',name:'Tiết kiệm',icon:'🐷',color:COLORS[1],tx:[]},
  {id:'j3',name:'Vui chơi',icon:'🎉',color:COLORS[2],tx:[]},
  {id:'j4',name:'Học tập',icon:'📚',color:COLORS[4],tx:[]}]}}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const saveG=()=>{try{localStorage.setItem(GK,JSON.stringify(G))}catch(e){}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=n=>new Intl.NumberFormat('vi-VN').format(n)+' ₫';
@@ -85,6 +88,7 @@ const sum=(j,t)=>j.tx.filter(x=>x.type===t).reduce((a,x)=>a+x.amt,0);
 const bal=j=>sum(j,'in')-sum(j,'out');
 const jar=id=>S.jars.find(j=>j.id===id);
 const dstr=d=>d.split('-').reverse().join('/');
+const ghStatus=()=>G.msg||'Chưa sao lưu lần nào';
 
 function render(){
  const a=$('#app');
@@ -108,7 +112,8 @@ function render(){
   <div class="grid">${S.jars.map(j=>`<button class="card jar${bal(j)<0?' neg':''}" style="--c:${j.color}" data-act="open" data-id="${j.id}"><span class="ic">${esc(j.icon)}</span><b>${esc(j.name)}</b><div class="bal">${fmt(bal(j))}</div><div class="mut"><span class="in">+${fmt(sum(j,'in'))}</span> · <span class="out">−${fmt(sum(j,'out'))}</span></div>${goalBar(j)}</button>`).join('')}</div>
   ${S.jars.length?'':'<div class="emp">Chưa có hũ nào</div>'}
   <button class="btn p w" data-act="addJar">+ Thêm hũ</button>
-  <div class="acts" style="margin-top:18px"><button class="btn" data-act="backup">⬇ Sao lưu ra file</button><button class="btn" data-act="restore">⬆ Khôi phục</button></div>`;
+  <div class="acts" style="margin-top:18px"><button class="btn" data-act="backup">⬇ Sao lưu ra file</button><button class="btn" data-act="restore">⬆ Khôi phục</button></div>
+  <button class="btn w" data-act="ghForm">☁ Sao lưu tự động lên GitHub</button><div class="mut" style="text-align:center;margin-top:8px">${G.token&&G.repo?'GitHub: '+esc(ghStatus()):''}</div>`;
  }
 }
 function weekRange(){const n=new Date(today()+'T00:00:00'),s=new Date(n);s.setDate(n.getDate()-(n.getDay()+6)%7);const e=new Date(s);e.setDate(s.getDate()+6);const f=x=>new Date(x-x.getTimezoneOffset()*6e4).toISOString().slice(0,10);return [f(s),f(e)]}
@@ -162,6 +167,56 @@ function doBackup(){
  if(ok){sheet(`<h2>Đã sao lưu</h2><p>File <b>${name}</b> đã lưu vào thư mục <b>Tải xuống</b> (Downloads) của điện thoại.</p><button class="btn p w" data-act="close">Đóng</button>`);return}
  sheet(`<button class="ib xb" data-act="close" aria-label="Đóng">✕</button><h2>Sao lưu</h2><p class="mut">Bấm Sao chép rồi dán vào ghi chú, Zalo hoặc Gmail để giữ. Khi khôi phục, dán lại vào ô Khôi phục.</p><textarea id="bt" readonly>${esc(json)}</textarea><button class="btn p w" data-act="copyBk">Sao chép</button>`);
 }
+const validJars=d=>d&&Array.isArray(d.jars)&&d.jars.every(j=>j&&j.id&&j.name&&Array.isArray(j.tx));
+const b64=s=>btoa(unescape(encodeURIComponent(s)));
+async function ghPut(path,content,msg){
+ const url=`https://api.github.com/repos/${G.repo}/contents/${path}`;
+ const h={Authorization:'Bearer '+G.token,Accept:'application/vnd.github+json'};
+ let sha;
+ const r0=await fetch(url+'?t='+Date.now(),{headers:h});
+ if(r0.ok){sha=(await r0.json()).sha}else if(r0.status!==404){throw new Error('HTTP '+r0.status)}
+ const r=await fetch(url,{method:'PUT',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify({message:msg,content:b64(content),sha})});
+ if(!r.ok)throw new Error('HTTP '+r.status);
+}
+function ghShow(){
+ const s=$('#gs');if(s)s.textContent=ghStatus();
+ if(!view&&!$('#m').classList.contains('on'))render();
+}
+async function ghBackup(manual){
+ if(!G.token||!G.repo||ghBusy)return;
+ if(!manual&&G.last===today())return;
+ ghBusy=true;
+ try{
+  const json=JSON.stringify({app:'so-chi-tieu',version:1,exportedAt:new Date().toISOString(),data:S},null,1);
+  await ghPut(`backups/so-chi-tieu-${today()}.json`,json,'Sao lưu '+today());
+  await ghPut('latest.json',json,'Cập nhật bản mới nhất '+today());
+  G.last=today();G.msg='✓ '+new Date().toTimeString().slice(0,5)+' '+dstr(today());
+ }catch(e){
+  const c=(String(e.message).match(/\d{3}/)||[''])[0];
+  G.msg='✗ '+(c==='401'?'token sai hoặc hết hạn':(c==='404'||c==='403')?'repo hoặc quyền token chưa đúng':'không gửi được, kiểm tra mạng');
+ }
+ ghBusy=false;saveG();ghShow();
+}
+async function ghRestore(){
+ const s=$('#gs');
+ try{
+  const r=await fetch(`https://api.github.com/repos/${G.repo}/contents/latest.json?t=${Date.now()}`,{headers:{Authorization:'Bearer '+G.token,Accept:'application/vnd.github.raw+json'}});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const o=JSON.parse(await r.text()),d=o&&(o.data||o);
+  if(!validJars(d))throw new Error('format');
+  ask(`Thay toàn bộ dữ liệu hiện tại bằng bản sao lưu trên GitHub (${d.jars.length} hũ)?`,()=>{S={jars:d.jars};view=null},'Khôi phục');
+ }catch(e){if(s)s.textContent='✗ Không tải được bản sao lưu. Kiểm tra repo, token và đã có bản sao lưu chưa.'}
+}
+function ghForm(){
+ sheet(`<button class="ib xb" data-act="close" aria-label="Đóng">✕</button><h2>Sao lưu tự động lên GitHub</h2>
+ <p class="mut">Mỗi ngày, khi bạn mở app, dữ liệu tự lưu vào repo riêng tư của bạn.</p>
+ <label>Tên repo (dạng tên-tài-khoản/tên-repo)</label><input id="gr" value="${esc(G.repo)}" placeholder="conmeo123120-blip/so-chi-tieu-backup" autocapitalize="off" autocomplete="off">
+ <label>Token GitHub</label><input id="gt" type="password" value="${esc(G.token)}" placeholder="github_pat_..." autocapitalize="off" autocomplete="off">
+ <div class="mut" id="gs" style="margin:10px 0">${esc(G.token&&G.repo?ghStatus():'Chưa bật')}</div>
+ <button class="btn p w" data-act="ghSave">Lưu và sao lưu ngay</button>
+ <button class="btn w" style="margin-top:8px" data-act="ghRestore">Khôi phục từ GitHub</button>
+ <button class="btn w" style="margin-top:8px" data-act="ghOff">Tắt và xóa token</button>`);
+}
 
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b)return;
@@ -202,12 +257,20 @@ document.addEventListener('click',e=>{
  else if(a==='delTx'){ask('Xóa giao dịch này?',()=>{const j=findTx(id).j;j.tx=j.tx.filter(t=>t.id!==id)})}
  else if(a==='yes'){if(pending)pending();pending=null;save();close();render()}
  else if(a==='backup')doBackup();
+ else if(a==='ghForm')ghForm();
+ else if(a==='ghSave'){
+  const r=$('#gr').value.trim(),t=$('#gt').value.trim();
+  if(!/^[\w.-]+\/[\w.-]+$/.test(r)||!t){$('#gs').textContent='✗ Nhập đúng tên repo (tên/repo) và token';return}
+  G.repo=r;G.token=t;G.last='';saveG();$('#gs').textContent='Đang sao lưu...';ghBackup(true);
+ }
+ else if(a==='ghRestore'){if(!G.token||!G.repo){$('#gs').textContent='✗ Hãy nhập repo và token, bấm Lưu trước';return}$('#gs').textContent='Đang tải...';ghRestore()}
+ else if(a==='ghOff'){G={token:'',repo:'',last:'',msg:''};saveG();close();render()}
  else if(a==='copyBk'){const t=$('#bt');t.focus();t.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}b.textContent=ok?'Đã sao chép ✓':'Hãy giữ chạm ô trên để chọn và sao chép'}
  else if(a==='restore')sheet(`<button class="ib xb" data-act="close" aria-label="Đóng">✕</button><h2>Khôi phục</h2><label>Chọn file .json đã sao lưu</label><input id="rf" type="file" accept=".json,application/json"><label>Hoặc dán nội dung sao lưu vào đây</label><textarea id="rt"></textarea><div class="err" id="er"></div><button class="btn p w" data-act="doRestore">Khôi phục</button><div class="mut" style="margin-top:8px">Dữ liệu hiện tại sẽ được thay bằng dữ liệu trong bản sao lưu.</div>`);
  else if(a==='doRestore'){
   let o=null;try{o=JSON.parse($('#rt').value)}catch(e){}
   const d=o&&(o.data||o);
-  if(!d||!Array.isArray(d.jars)||!d.jars.every(j=>j&&j.id&&j.name&&Array.isArray(j.tx))){$('#er').textContent='Nội dung không hợp lệ. Hãy chọn file hoặc dán đúng bản sao lưu.';return}
+  if(!validJars(d)){$('#er').textContent='Nội dung không hợp lệ. Hãy chọn file hoặc dán đúng bản sao lưu.';return}
   ask(`Thay toàn bộ dữ liệu hiện tại bằng bản sao lưu (${d.jars.length} hũ)?`,()=>{S={jars:d.jars};view=null},'Khôi phục');
  }
 });
@@ -227,6 +290,8 @@ document.addEventListener('touchend',e=>{
 },{passive:true});
 window.goBack=()=>{if($('#m').classList.contains('on')){close();return true}if(view){view=null;render();return true}return false};
 render();
+ghBackup();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)ghBackup()});
 </script>
 </body>
 </html>
