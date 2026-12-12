@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sổ chi tiêu nhiều hũ</title>
+<style>
+:root{--bg:#f5f4ef;--card:#fff;--tx:#1f2421;--mut:#6b716c;--bd:#e4e2da;--in:#1f8a5b;--out:#d0453a;--pri:#2f6f5e;--onpri:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{max-width:640px;margin:0 auto;padding:16px 16px 80px}
+h1{font-size:20px;margin:4px 0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px}
+.total{background:var(--pri);color:var(--onpri);border:0}
+.total .big{font-size:30px;font-weight:700;margin:2px 0 8px}
+.row{display:flex;gap:10px;justify-content:space-between;align-items:center}
+.sm{font-size:13px;opacity:.85}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.jar{touch-action:pan-y;cursor:pointer;border-left:6px solid var(--c);text-align:left;font:inherit;color:inherit}
+.jar .ic{font-size:26px}.jar b{display:block;margin-top:4px}
+.bal{font-weight:700;font-size:17px;margin:4px 0}
+.in{color:var(--in)}.out{color:var(--out)}
+.mut{color:var(--mut);font-size:13px}
+button{font:inherit;cursor:pointer}
+.btn{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:12px;padding:10px 14px}
+.btn.p{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
+.btn.in2{background:var(--in);color:#fff;border-color:var(--in)}
+.btn.out2{background:var(--out);color:#fff;border-color:var(--out)}
+.btn.w{width:100%}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.acts .btn{flex:1;white-space:nowrap}
+.tx{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd)}
+.tx:last-child{border:0}
+.tx .m{flex:1;min-width:0}.tx .m div{overflow-wrap:anywhere}
+.ib{border:0;background:none;color:var(--mut);padding:6px;font-size:16px}
+.tx{position:relative;padding-right:32px}.eb{position:absolute;top:6px;right:0;font-size:13px;padding:4px}
+.disp{font-size:32px;font-weight:700;text-align:right;padding:8px 4px 12px;min-height:56px;overflow-wrap:anywhere}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;user-select:none;-webkit-user-select:none}
+.kp .btn{font-size:22px;padding:14px 0;touch-action:manipulation}
+.back{border:0;background:none;color:var(--pri);padding:6px 0;font-size:16px}
+#m{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:flex-end;justify-content:center;z-index:20}
+#m.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:640px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:90%;overflow:auto}
+.sheet h2{margin:0 0 12px;font-size:18px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,textarea{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px}
+textarea{height:140px;font:12px/1.3 monospace;margin-bottom:10px}
+.seg{display:flex;gap:8px}.seg .btn{flex:1}
+.seg .btn.sel.i{background:var(--in);color:#fff;border-color:var(--in)}
+.seg .btn.sel.o{background:var(--out);color:#fff;border-color:var(--out)}
+.sw{display:flex;gap:10px;flex-wrap:wrap}
+.sw button{width:32px;height:32px;border-radius:50%;border:3px solid transparent;background:var(--c)}
+.sw button.sel{border-color:var(--tx)}
+.sheet{position:relative}.xb{position:absolute;top:10px;right:12px;font-size:18px}
+.xn{position:absolute;top:8px;right:48px;padding:6px 16px;display:none}.xn.on{display:block}
+.neg{background:color-mix(in srgb,var(--out) 16%,var(--card))}
+.gb{height:6px;border-radius:4px;background:var(--bd);margin-top:8px;overflow:hidden}.gb i{display:block;height:100%;background:var(--c,var(--pri))}
+.gt{font-size:12px;color:var(--mut);margin-top:3px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 2px}.chip{flex:none;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:20px;padding:7px 14px}.chip.sel{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
+.emp{text-align:center;color:var(--mut);padding:24px 0}
+.err{color:var(--out);font-size:13px;min-height:18px;margin-top:6px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="m" data-act="close"></div>
+<script>
+const COLORS=['#2f9e77','#3b82c4','#e0a030','#d0453a','#8e5bc4','#e0709a','#6b7b8c'];
+const K='so_chi_tieu_hu_v1';
+let S=null,view=null,tmp={},pending=null,flt={k:'all',from:'',to:''};
+try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!S||!Array.isArray(S.jars)){S={jars:[
+ {id:'j1',name:'Thiết yếu',icon:'🏠',color:COLORS[0],tx:[]},
+ {id:'j2',name:'Tiết kiệm',icon:'🐷',color:COLORS[1],tx:[]},
+ {id:'j3',name:'Vui chơi',icon:'🎉',color:COLORS[2],tx:[]},
+ {id:'j4',name:'Học tập',icon:'📚',color:COLORS[4],tx:[]}]}}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>new Intl.NumberFormat('vi-VN').format(n)+' ₫';
+const uid=()=>Math.random().toString(36).slice(2,9);
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const sum=(j,t)=>j.tx.filter(x=>x.type===t).reduce((a,x)=>a+x.amt,0);
+const bal=j=>sum(j,'in')-sum(j,'out');
+const jar=id=>S.jars.find(j=>j.id===id);
+const dstr=d=>d.split('-').reverse().join('/');
+
+function render(){
+ const a=$('#app');
+ if(view==='all'){
+  const all=S.jars.flatMap(j=>j.tx.map(t=>({...t,jn:j.name,ji:j.icon,jc:j.color}))).filter(t=>inRange(t.date)).sort((x,y)=>y.date.localeCompare(x.date)||y.id.localeCompare(x.id));
+  a.innerHTML=`<button class="back" data-act="back">‹ Tất cả hũ</button><h1>Lịch sử tất cả</h1>${filterBar()}${sumCard(all)}<div class="card"><b>Lịch sử</b>${all.length?all.map(t=>`<div class="tx"><div class="m"><div>${esc(t.note||(t.type==='in'?'Khoản thu':'Khoản chi'))}</div><div class="mut">${dstr(t.date)} · <span style="color:${t.jc}">●</span> ${esc(t.ji)} ${esc(t.jn)}</div></div><b class="${t.type==='in'?'in':'out'}">${t.type==='in'?'+':'−'}${fmt(t.amt)}</b><button class="ib eb" data-act="txMenu" data-id="${t.id}" aria-label="Sửa hoặc xóa">✏️</button></div>`).join(''):'<div class="emp">Chưa có giao dịch nào</div>'}</div>`;
+  return}
+ if(view&&jar(view)){const j=jar(view);
+  const tx=j.tx.filter(t=>inRange(t.date)).sort((x,y)=>y.date.localeCompare(x.date)||y.id.localeCompare(x.id));
+  a.innerHTML=`<button class="back" data-act="back">‹ Tất cả hũ</button>
+  <div class="card${bal(j)<0?' neg':''}" style="--c:${j.color};border-left:6px solid ${j.color};position:relative"><button class="ib eb" style="right:6px" data-act="jarMenu" data-id="${j.id}" aria-label="Sửa hoặc xóa hũ">✏️</button>
+   <div class="row"><div><span style="font-size:28px">${esc(j.icon)}</span> <b style="font-size:19px">${esc(j.name)}</b></div></div>
+   <div class="bal" style="font-size:26px">${fmt(bal(j))}</div>
+   <div class="row sm"><span class="in">Thu: ${fmt(sum(j,'in'))}</span><span class="out">Chi: ${fmt(sum(j,'out'))}</span></div>${goalBar(j)}</div>
+  <div class="acts"><button class="btn in2" data-act="addTx" data-t="in">+ Thu</button><button class="btn out2" data-act="addTx" data-t="out">− Chi</button></div>
+  ${filterBar()}${sumCard(tx)}<div class="card"><b>Lịch sử</b>${tx.length?tx.map(t=>`<div class="tx"><div class="m"><div>${esc(t.note||(t.type==='in'?'Khoản thu':'Khoản chi'))}</div><div class="mut">${dstr(t.date)}</div></div><b class="${t.type==='in'?'in':'out'}">${t.type==='in'?'+':'−'}${fmt(t.amt)}</b><button class="ib eb" data-act="txMenu" data-id="${t.id}" aria-label="Sửa hoặc xóa">✏️</button></div>`).join(''):'<div class="emp">Chưa có giao dịch nào</div>'}</div>`;
+ }else{view=null;
+  const ti=S.jars.reduce((a,j)=>a+sum(j,'in'),0),to=S.jars.reduce((a,j)=>a+sum(j,'out'),0);
+  a.innerHTML=`<h1>Sổ chi tiêu</h1>
+  <div class="card total" data-act="openAll" style="cursor:pointer"><div class="sm">Quỹ tổng tiền</div><div class="big">${fmt(ti-to)}</div><div class="row sm"><span>Tổng thu: ${fmt(ti)}</span><span>Tổng chi: ${fmt(to)}</span></div></div>
+  <div class="grid">${S.jars.map(j=>`<button class="card jar${bal(j)<0?' neg':''}" style="--c:${j.color}" data-act="open" data-id="${j.id}"><span class="ic">${esc(j.icon)}</span><b>${esc(j.name)}</b><div class="bal">${fmt(bal(j))}</div><div class="mut"><span class="in">+${fmt(sum(j,'in'))}</span> · <span class="out">−${fmt(sum(j,'out'))}</span></div>${goalBar(j)}</button>`).join('')}</div>
+  ${S.jars.length?'':'<div class="emp">Chưa có hũ nào</div>'}
+  <button class="btn p w" data-act="addJar">+ Thêm hũ</button>
+  <div class="acts" style="margin-top:18px"><button class="btn" data-act="backup">⬇ Sao lưu ra file</button><button class="btn" data-act="restore">⬆ Khôi phục</button></div>`;
+ }
+}
+function weekRange(){const n=new Date(today()+'T00:00:00'),s=new Date(n);s.setDate(n.getDate()-(n.getDay()+6)%7);const e=new Date(s);e.setDate(s.getDate()+6);const f=x=>new Date(x-x.getTimezoneOffset()*6e4).toISOString().slice(0,10);return [f(s),f(e)]}
+function inRange(d){const t=today();
+ if(flt.k==='day')return d===t;
+ if(flt.k==='week'){const r=weekRange();return d>=r[0]&&d<=r[1]}
+ if(flt.k==='month')return d.slice(0,7)===t.slice(0,7);
+ if(flt.k==='range')return (!flt.from||d>=flt.from)&&(!flt.to||d<=flt.to);
+ return true}
+function filterBar(){
+ const c=(k,l)=>`<button class="chip ${flt.k===k?'sel':''}" data-act="flt" data-k="${k}">${l}</button>`;
+ return `<div class="chips">${c('all','Tất cả')}${c('day','Hôm nay')}${c('week','Tuần này')}${c('month','Tháng này')}${c('range','Chọn ngày')}</div>`+(flt.k==='range'?`<div class="row" style="gap:8px"><div style="flex:1"><label>Từ ngày</label><input type="date" data-r="from" value="${flt.from}"></div><div style="flex:1"><label>Đến ngày</label><input type="date" data-r="to" value="${flt.to}"></div></div>`:'')}
+function sumCard(l){const i=l.filter(t=>t.type==='in').reduce((a,t)=>a+t.amt,0),o=l.filter(t=>t.type==='out').reduce((a,t)=>a+t.amt,0);
+ return `<div class="card" style="margin:12px 0"><div class="row"><span class="mut">Thu</span><b class="in">${fmt(i)}</b></div><div class="row"><span class="mut">Chi</span><b class="out">${fmt(o)}</b></div><div class="row" style="border-top:1px solid var(--bd);margin-top:6px;padding-top:6px"><span class="mut">Còn lại (${l.length} giao dịch)</span><b class="${i>=o?'in':'out'}">${fmt(i-o)}</b></div></div>`}
+function findTx(id){for(const j of S.jars){const t=j.tx.find(x=>x.id===id);if(t)return {j,t}}return {}}
+function goalBar(j){if(!j.goal)return '';const p=Math.round(bal(j)/j.goal*100);return `<div class="gb"><i style="width:${Math.max(0,Math.min(100,p))}%"></i></div><div class="gt">${p}% · mục tiêu ${fmt(j.goal)}</div>`}
+function sheet(h){const m=$('#m');m.innerHTML=`<div class="sheet" data-act="none">${h}</div>`;m.classList.add('on')}
+function close(){$('#m').classList.remove('on');$('#m').innerHTML=''}
+function jarForm(j){
+ tmp={id:j&&j.id,color:j?j.color:COLORS[0]};
+ sheet(`<h2>${j?'Sửa hũ':'Thêm hũ'}</h2>
+ <label>Tên hũ</label><input id="fn" maxlength="30" value="${j?esc(j.name):''}" placeholder="VD: Ăn uống">
+ <label>Biểu tượng (emoji)</label><input id="fi" maxlength="4" value="${j?esc(j.icon):'💰'}">
+ <label>Mục tiêu (₫, để trống nếu không có)</label><input id="fg" inputmode="numeric" value="${j&&j.goal?j.goal:''}" placeholder="VD: 10000000">
+ <label>Màu</label><div class="sw">${COLORS.map(c=>`<button style="--c:${c}" class="${c===tmp.color?'sel':''}" data-act="color" data-c="${c}" aria-label="Màu"></button>`).join('')}</div>
+ <div class="err" id="er"></div>
+ <div class="row" style="margin-top:8px"><button class="btn w" data-act="close">Hủy</button><button class="btn p w" data-act="saveJar">Lưu</button></div>`);
+}
+function txForm(t,type){
+ tmp={id:t&&t.id,type:t?t.type:type};
+ sheet(`<h2>${t?'Sửa giao dịch':'Thêm giao dịch'}</h2>
+ <div class="seg"><button class="btn i ${tmp.type==='in'?'sel':''}" data-act="type" data-t="in">Thu</button><button class="btn o ${tmp.type==='out'?'sel':''}" data-act="type" data-t="out">Chi</button></div>
+ <label>Số tiền (₫)</label><input id="fa" inputmode="numeric" value="${t?t.amt:''}" placeholder="0">
+ <label>Ghi chú</label><input id="fo" maxlength="80" value="${t?esc(t.note):''}" placeholder="VD: Mua gạo">
+ <label>Ngày</label><input id="fd" type="date" value="${t?t.date:today()}">
+ <div class="err" id="er"></div>
+ <div class="row" style="margin-top:8px"><button class="btn w" data-act="close">Hủy</button><button class="btn p w" data-act="saveTx">Lưu</button></div>`);
+}
+function quick(t,id){
+ tmp={type:t,q:'',jid:id||view};
+ const c=t==='in'?'in':'out',keys=['1','2','3','4','5','6','7','8','9','0','00','000'];
+ sheet(`<button class="btn ${t==='in'?'in2':'out2'} xn" data-act="kok">Nhập</button><button class="ib xb" data-act="close" aria-label="Đóng">✕</button><h2 class="${c}" style="padding-right:100px">${t==='in'?'Thu nhanh':'Chi nhanh'} · ${esc(jar(tmp.jid).name)}</h2><input id="qn" maxlength="80" placeholder="Nội dung (không bắt buộc)"><div class="disp ${c}" id="qd">0 ₫</div><div class="kp">${keys.map(k=>`<button class="btn" data-act="key" data-k="${k}">${k}</button>`).join('')}<button class="btn" data-act="kclr">Xóa</button><button class="btn ${t==='in'?'in2':'out2'}" data-act="kok" style="grid-column:span 2">Nhập</button></div>`);
+}
+function showQ(){$('#qd').textContent=fmt(+tmp.q||0)}
+function ask(msg,fn,ok){pending=fn;sheet(`<h2>Xác nhận</h2><p>${msg}</p><div class="row"><button class="btn w" data-act="close">Hủy</button><button class="btn out2 w" data-act="yes">${ok||'Xóa'}</button></div>`)}
+function doBackup(){
+ const json=JSON.stringify({app:'so-chi-tieu',version:1,exportedAt:new Date().toISOString(),data:S},null,1);
+ const name=`so-chi-tieu-${today()}.json`;
+ let ok='';
+ try{if(window.Android&&Android.saveFile)ok=Android.saveFile(name,json)}catch(e){}
+ if(ok){sheet(`<h2>Đã sao lưu</h2><p>File <b>${name}</b> đã lưu vào thư mục <b>Tải xuống</b> (Downloads) của điện thoại.</p><button class="btn p w" data-act="close">Đóng</button>`);return}
+ sheet(`<button class="ib xb" data-act="close" aria-label="Đóng">✕</button><h2>Sao lưu</h2><p class="mut">Bấm Sao chép rồi dán vào ghi chú, Zalo hoặc Gmail để giữ. Khi khôi phục, dán lại vào ô Khôi phục.</p><textarea id="bt" readonly>${esc(json)}</textarea><button class="btn p w" data-act="copyBk">Sao chép</button>`);
+}
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;
+ const a=b.dataset.act,id=b.dataset.id;
+ if(a==='none')return;
+ if(a==='close'){if(b.id==='m'&&e.target!==b)return;close();return}
+ if(a==='open'){if(Date.now()-swiped<500)return;flt={k:'all',from:'',to:''};view=id;render();scrollTo(0,0)}
+ else if(a==='back'){view=null;render()}
+ else if(a==='openAll'){flt={k:'all',from:'',to:''};view='all';render();scrollTo(0,0)}
+ else if(a==='flt'){const k=b.dataset.k;flt.k=k;if(k==='range'&&!flt.from&&!flt.to){flt.from=today().slice(0,8)+'01';flt.to=today()}render()}
+ else if(a==='addJar')jarForm();
+ else if(a==='editJar')jarForm(jar(id));
+ else if(a==='color'){tmp.color=b.dataset.c;document.querySelectorAll('.sw button').forEach(x=>x.classList.toggle('sel',x===b))}
+ else if(a==='saveJar'){
+  const n=$('#fn').value.trim(),ic=$('#fi').value.trim()||'💰',g=parseInt(String($('#fg').value).replace(/\D/g,''),10)||0;
+  if(!n){$('#er').textContent='Hãy nhập tên hũ.';return}
+  if(tmp.id){Object.assign(jar(tmp.id),{name:n,icon:ic,color:tmp.color,goal:g})}
+  else S.jars.push({id:uid(),name:n,icon:ic,color:tmp.color,goal:g,tx:[]});
+  save();close();render();
+ }
+ else if(a==='delJar'){const j=jar(id);ask(`Xóa hũ “${esc(j.name)}” cùng ${j.tx.length} giao dịch? Không thể hoàn tác.`,()=>{S.jars=S.jars.filter(x=>x.id!==id);view=null})}
+ else if(a==='jarMenu')sheet(`<h2>Hũ</h2><div class="acts"><button class="btn" data-act="editJar" data-id="${id}">✏️ Sửa hũ</button><button class="btn out2" data-act="delJar" data-id="${id}">🗑️ Xóa hũ</button></div><button class="btn w" data-act="close">Đóng</button>`);
+ else if(a==='addTx')txForm(null,b.dataset.t);
+ else if(a==='key'){const q=(tmp.q+b.dataset.k).replace(/^0+/,'');if(q.length<=12){tmp.q=q;showQ()}}
+ else if(a==='kclr'){tmp.q='';showQ()}
+ else if(a==='kok'){const amt=+tmp.q;if(!amt)return;jar(tmp.jid).tx.push({id:uid(),type:tmp.type,amt,note:$('#qn').value.trim(),date:today()});save();close();render()}
+ else if(a==='txMenu')sheet(`<h2>Giao dịch</h2><div class="acts"><button class="btn" data-act="editTx" data-id="${id}">✏️ Sửa</button><button class="btn out2" data-act="delTx" data-id="${id}">🗑️ Xóa</button></div><button class="btn w" data-act="close">Đóng</button>`);
+ else if(a==='editTx')txForm(findTx(id).t);
+ else if(a==='type'){tmp.type=b.dataset.t;document.querySelectorAll('.seg .btn').forEach(x=>x.classList.toggle('sel',x.dataset.t===tmp.type))}
+ else if(a==='saveTx'){
+  const amt=parseInt(String($('#fa').value).replace(/\D/g,''),10),d=$('#fd').value;
+  if(!amt){$('#er').textContent='Hãy nhập số tiền lớn hơn 0.';return}
+  if(!d){$('#er').textContent='Hãy chọn ngày.';return}
+  const j=tmp.id?findTx(tmp.id).j:jar(view),o={type:tmp.type,amt,note:$('#fo').value.trim(),date:d};
+  if(tmp.id)Object.assign(j.tx.find(t=>t.id===tmp.id),o);else j.tx.push({id:uid(),...o});
+  save();close();render();
+ }
+ else if(a==='delTx'){ask('Xóa giao dịch này?',()=>{const j=findTx(id).j;j.tx=j.tx.filter(t=>t.id!==id)})}
+ else if(a==='yes'){if(pending)pending();pending=null;save();close();render()}
+ else if(a==='backup')doBackup();
+ else if(a==='copyBk'){const t=$('#bt');t.focus();t.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}b.textContent=ok?'Đã sao chép ✓':'Hãy giữ chạm ô trên để chọn và sao chép'}
+ else if(a==='restore')sheet(`<button class="ib xb" data-act="close" aria-label="Đóng">✕</button><h2>Khôi phục</h2><label>Chọn file .json đã sao lưu</label><input id="rf" type="file" accept=".json,application/json"><label>Hoặc dán nội dung sao lưu vào đây</label><textarea id="rt"></textarea><div class="err" id="er"></div><button class="btn p w" data-act="doRestore">Khôi phục</button><div class="mut" style="margin-top:8px">Dữ liệu hiện tại sẽ được thay bằng dữ liệu trong bản sao lưu.</div>`);
+ else if(a==='doRestore'){
+  let o=null;try{o=JSON.parse($('#rt').value)}catch(e){}
+  const d=o&&(o.data||o);
+  if(!d||!Array.isArray(d.jars)||!d.jars.every(j=>j&&j.id&&j.name&&Array.isArray(j.tx))){$('#er').textContent='Nội dung không hợp lệ. Hãy chọn file hoặc dán đúng bản sao lưu.';return}
+  ask(`Thay toàn bộ dữ liệu hiện tại bằng bản sao lưu (${d.jars.length} hũ)?`,()=>{S={jars:d.jars};view=null},'Khôi phục');
+ }
+});
+document.addEventListener('change',e=>{
+ if(e.target.id==='rf'){const f=e.target.files&&e.target.files[0];if(f){const r=new FileReader();r.onload=()=>{$('#rt').value=String(r.result)};r.readAsText(f)}return}
+ const r=e.target.dataset&&e.target.dataset.r;if(!r)return;flt[r]=e.target.value;if(flt.from&&flt.to&&flt.from>flt.to){const x=flt.from;flt.from=flt.to;flt.to=x}render()});
+document.addEventListener('focusin',e=>{if(e.target.id==='qn'){const b=$('.xn');if(b)b.classList.add('on')}});
+document.addEventListener('focusout',e=>{if(e.target.id==='qn')setTimeout(()=>{const b=$('.xn');if(b&&document.activeElement.id!=='qn')b.classList.remove('on')},300)});
+document.addEventListener('mousedown',e=>{if(e.target.closest('.xn'))e.preventDefault()});
+let sx=0,sy=0,sj=null,swiped=0;
+document.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;const c=e.target.closest('.jar');sj=c?c.dataset.id:null},{passive:true});
+document.addEventListener('touchend',e=>{
+ if(view||!sj||$('#m').classList.contains('on'))return;
+ const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+ if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.8){swiped=Date.now();quick(dx<0?'in':'out',sj)}
+ sj=null;
+},{passive:true});
+window.goBack=()=>{if($('#m').classList.contains('on')){close();return true}if(view){view=null;render();return true}return false};
+render();
+</script>
+</body>
+</html>
