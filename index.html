@@ -115,7 +115,7 @@ const bal=j=>sum(j,'in')-sum(j,'out');
 const jar=id=>S.jars.find(j=>j.id===id);
 const dstr=d=>d.split('-').reverse().join('/');
 
-/* ===== Hũ cho vay lãi đứng ===== */
+/* ===== Cho vay lãi đứng: mọi hợp đồng nằm trong 1 hũ cho vay ===== */
 const D=s=>{const p=s.split('-').map(Number);return Date.UTC(p[0],p[1]-1,p[2])};
 const ds=ms=>new Date(ms).toISOString().slice(0,10);
 const daysBetween=(a,b)=>Math.round((D(b)-D(a))/864e5);
@@ -140,22 +140,46 @@ function dueInfo(L){
  if(L.tm==='before')return {date:L.paidTo,amt,over:daysBetween(L.paidTo,t),defTo:nb,due:t>=L.paidTo};
  return {date:nb,amt,over:daysBetween(nb,t),defTo:t>=nb?nb:(t>L.paidTo?t:nb),due:t>=nb}}
 const rateTxt=L=>L.rate+(L.ru==='kDay'?' nghìn/triệu/ngày':'%/tháng');
-function dueLine(j){const L=j.loan,di=dueInfo(L);
- const txt=di.due?(di.over>0?`Quá hạn ${di.over} ngày · thu ${fmt(di.amt)}`:`Đến kỳ · thu ${fmt(di.amt)}`):`Kỳ tới ${dstr(di.date).slice(0,5)} · còn ${-di.over} ngày`;
- return `<div class="gt${di.due?' out':''}"${di.due?' style="font-weight:700"':''}>${txt}</div>`}
-function loanBox(j){
- const L=j.loan,di=dueInfo(L),t=today();
+const actives=j=>(j.loans||[]).filter(c=>!c.closed);
+const lentOf=j=>actives(j).reduce((a,c)=>a+c.principal,0);
+function lendDue(j){
+ const act=actives(j);
+ if(!act.length)return '<div class="gt">Chưa có hợp đồng đang vay</div>';
+ const inf=act.map(dueInfo),due=inf.filter(d=>d.due);
+ if(due.length)return `<div class="gt out" style="font-weight:700">${due.length} hợp đồng đến kỳ · thu ${fmt(due.reduce((a,d)=>a+d.amt,0))}</div>`;
+ const nx=inf.reduce((m,d)=>d.date<m?d.date:m,inf[0].date);
+ return `<div class="gt">Kỳ gần nhất ${dstr(nx).slice(0,5)}</div>`}
+function contractCard(j,c){
+ const eb=`<button class="ib eb" style="right:6px" data-act="cMenu" data-id="${c.id}" aria-label="Sửa hoặc xóa hợp đồng">✏️</button>`;
+ if(c.closed)return `<div class="card lb" style="margin-top:12px;position:relative;opacity:.65">${eb}<div class="row" style="padding-right:30px"><b>${esc(c.name)}</b><span class="mut">Đã tất toán</span></div><div class="mut" style="margin-top:4px">Gốc ${fmt(c.principal)} · ${rateTxt(c)}</div></div>`;
+ const di=dueInfo(c),t=today(),covered=j.tx.some(x=>x.lid===c.id&&x.cov);
  const st=di.due?`<span class="out">${di.over>0?'Quá hạn '+di.over+' ngày':'Đến kỳ thu hôm nay'}</span>`:`<span class="mut">Còn ${-di.over} ngày</span>`;
- const covered=j.tx.some(x=>x.cov);
- return `<div class="card lb" style="margin-top:12px"><div class="row"><span class="mut">Gốc cho vay</span><b>${fmt(L.principal)}</b></div>
- <div class="row"><span class="mut">Lãi suất</span><b>${rateTxt(L)}</b></div>
- <div class="row"><span class="mut">Kỳ lãi · cách thu</span><b>${L.pm==='month'?'Theo tháng':'Mỗi '+L.days+' ngày'} · ${L.tm==='before'?'thu trước':'thu sau'}</b></div>
- <div class="row"><span class="mut">Ngày vay</span><b>${dstr(L.start)}</b></div>
- <div class="row"><span class="mut">Đã thu lãi đến</span><b>${(L.paidTo===L.start&&!covered)?'chưa thu':dstr(L.paidTo)}</b></div>
+ return `<div class="card lb" style="margin-top:12px;position:relative">${eb}<div class="row" style="padding-right:30px"><b style="font-size:17px">${esc(c.name)}</b></div>
+ <div class="row"><span class="mut">Gốc cho vay</span><b>${fmt(c.principal)}</b></div>
+ <div class="row"><span class="mut">Lãi suất</span><b>${rateTxt(c)}</b></div>
+ <div class="row"><span class="mut">Kỳ lãi · cách thu</span><b>${c.pm==='month'?'Theo tháng':'Mỗi '+c.days+' ngày'} · ${c.tm==='before'?'thu trước':'thu sau'}</b></div>
+ <div class="row"><span class="mut">Ngày vay</span><b>${dstr(c.start)}</b></div>
+ <div class="row"><span class="mut">Đã thu lãi đến</span><b>${(c.paidTo===c.start&&!covered)?'chưa thu':dstr(c.paidTo)}</b></div>
  <div style="border-top:1px solid var(--bd);margin:10px 0"></div>
- <div class="row"><span class="mut">${L.tm==='before'?'Thu lãi kỳ mới':'Kỳ lãi tới'} ngày ${dstr(di.date)}</span><b>${fmt(di.amt)}</b></div>
- <div class="row sm">${st}${L.tm==='after'?`<span class="mut">Tạm tính đến nay: ${fmt(interest(L,L.paidTo,t>L.paidTo?t:L.paidTo))}</span>`:''}</div>
- <button class="btn p w" style="margin-top:10px" data-act="collect" data-id="${j.id}">Thu lãi</button></div>`}
+ <div class="row"><span class="mut">${c.tm==='before'?'Thu lãi kỳ mới':'Kỳ lãi tới'} ngày ${dstr(di.date)}</span><b>${fmt(di.amt)}</b></div>
+ <div class="row sm">${st}${c.tm==='after'?`<span class="mut">Tạm tính đến nay: ${fmt(interest(c,c.paidTo,t>c.paidTo?t:c.paidTo))}</span>`:''}</div>
+ <button class="btn p w" style="margin-top:10px" data-act="collect" data-id="${c.id}">Thu lãi</button></div>`}
+
+function migrate(){
+ const old=S.jars.filter(j=>j.loan);
+ if(!old.length)return;
+ let L=S.jars.find(j=>j.kind==='lend');
+ if(!L){L={id:uid(),name:'Cho vay',icon:'🤝',color:old[0].color,kind:'lend',goal:0,loans:[],tx:[]};S.jars.push(L)}
+ if(!L.loans)L.loans=[];
+ old.forEach(o=>{
+  const c=Object.assign({id:o.id,name:o.name},o.loan);
+  L.loans.push(c);
+  L.tx.push({id:uid(),type:'out',amt:c.principal,note:'Cho vay '+c.name,date:c.start,lid:c.id,disb:true});
+  o.tx.forEach(t=>L.tx.push(Object.assign({},t,{lid:c.id})));
+ });
+ S.jars=S.jars.filter(j=>!j.loan);
+ save();
+}
 
 function render(){
  draw();
@@ -167,6 +191,11 @@ function render(){
  }
  lastKey=key;
 }
+function jarHead(j){return `<div class="card${bal(j)<0?' neg':''}" style="--c:${j.color};border-left:6px solid ${j.color};position:relative"><button class="ib eb" style="right:6px" data-act="jarMenu" data-id="${j.id}" aria-label="Sửa hoặc xóa hũ">✏️</button>
+   <div class="row"><div><span style="font-size:28px">${esc(j.icon)}</span> <b style="font-size:19px">${esc(j.name)}</b></div></div>
+   <div class="bal" style="font-size:26px">${fmt(bal(j))}</div>
+   <div class="row sm"><span class="in">Thu: ${fmt(sum(j,'in'))}</span><span class="out">Chi: ${fmt(sum(j,'out'))}</span></div>${goalBar(j)}</div>`}
+function histBlock(tx){return `<div class="card"><b>Lịch sử</b>${tx.length?tx.map(t=>`<div class="tx"><div class="m"><div>${esc(t.note||(t.type==='in'?'Khoản thu':'Khoản chi'))}</div><div class="mut">${dstr(t.date)}${t.cov?' · lãi '+dstr(t.cov[0]).slice(0,5)+'→'+dstr(t.cov[1]).slice(0,5):''}</div></div><b class="${t.type==='in'?'in':'out'}">${t.type==='in'?'+':'−'}${fmt(t.amt)}</b><button class="ib eb" data-act="txMenu" data-id="${t.id}" aria-label="Sửa hoặc xóa">✏️</button></div>`).join(''):'<div class="emp">Chưa có giao dịch nào</div>'}</div>`}
 function draw(){
  const a=$('#app');
  if(view==='all'){
@@ -175,21 +204,27 @@ function draw(){
   return}
  if(view&&jar(view)){const j=jar(view);
   const tx=j.tx.filter(t=>inRange(t.date)).sort((x,y)=>y.date.localeCompare(x.date)||y.id.localeCompare(x.id));
-  a.innerHTML=`<button class="back" data-act="back">‹ Tất cả hũ</button>
-  <div class="card${bal(j)<0?' neg':''}" style="--c:${j.color};border-left:6px solid ${j.color};position:relative"><button class="ib eb" style="right:6px" data-act="jarMenu" data-id="${j.id}" aria-label="Sửa hoặc xóa hũ">✏️</button>
-   <div class="row"><div><span style="font-size:28px">${esc(j.icon)}</span> <b style="font-size:19px">${esc(j.name)}</b></div></div>
-   <div class="bal" style="font-size:26px">${fmt(bal(j))}</div>
-   <div class="row sm"><span class="in">Thu: ${fmt(sum(j,'in'))}</span><span class="out">Chi: ${fmt(sum(j,'out'))}</span></div>${goalBar(j)}</div>
-  ${j.loan?loanBox(j):''}
-  <div class="acts"><button class="btn in2" data-act="addTx" data-t="in">+ Thu</button><button class="btn out2" data-act="addTx" data-t="out">− Chi</button></div>
-  ${filterBar()}${sumCard(tx)}<div class="card"><b>Lịch sử</b>${tx.length?tx.map(t=>`<div class="tx"><div class="m"><div>${esc(t.note||(t.type==='in'?'Khoản thu':'Khoản chi'))}</div><div class="mut">${dstr(t.date)}${t.cov?' · lãi '+dstr(t.cov[0]).slice(0,5)+'→'+dstr(t.cov[1]).slice(0,5):''}</div></div><b class="${t.type==='in'?'in':'out'}">${t.type==='in'?'+':'−'}${fmt(t.amt)}</b><button class="ib eb" data-act="txMenu" data-id="${t.id}" aria-label="Sửa hoặc xóa">✏️</button></div>`).join(''):'<div class="emp">Chưa có giao dịch nào</div>'}</div>`;
+  if(j.kind==='lend'){
+   const cs=actives(j).sort((x,y)=>dueInfo(x).date.localeCompare(dueInfo(y).date)).concat((j.loans||[]).filter(c=>c.closed));
+   const intr=j.tx.filter(t=>t.cov).reduce((s,t)=>s+t.amt,0);
+   a.innerHTML=`<button class="back" data-act="back">‹ Tất cả hũ</button>${jarHead(j)}
+   <div class="card lb" style="margin-top:12px"><div class="row"><span class="mut">Gốc đang cho vay</span><b>${fmt(lentOf(j))}</b></div><div class="row"><span class="mut">Lãi đã thu</span><b class="in">${fmt(intr)}</b></div><div class="row"><span class="mut">Hợp đồng đang vay</span><b>${actives(j).length}</b></div></div>
+   <div class="acts"><button class="btn p" data-act="addC">+ Hợp đồng vay</button></div>
+   <div class="acts" style="margin-top:0"><button class="btn in2" data-act="addTx" data-t="in">+ Thu</button><button class="btn out2" data-act="addTx" data-t="out">− Chi</button></div>
+   ${cs.map(c=>contractCard(j,c)).join('')}
+   <div style="height:12px"></div>${filterBar()}${sumCard(tx)}${histBlock(tx)}`;
+  }else{
+   a.innerHTML=`<button class="back" data-act="back">‹ Tất cả hũ</button>${jarHead(j)}
+   <div class="acts"><button class="btn in2" data-act="addTx" data-t="in">+ Thu</button><button class="btn out2" data-act="addTx" data-t="out">− Chi</button></div>
+   ${filterBar()}${sumCard(tx)}${histBlock(tx)}`;
+  }
  }else{view=null;
-  const ti=S.jars.reduce((a,j)=>a+sum(j,'in'),0),to=S.jars.reduce((a,j)=>a+sum(j,'out'),0),lent=S.jars.reduce((a,j)=>a+(j.loan?j.loan.principal:0),0);
+  const ti=S.jars.reduce((a,j)=>a+sum(j,'in'),0),to=S.jars.reduce((a,j)=>a+sum(j,'out'),0),hasL=S.jars.some(j=>j.kind==='lend');
   a.innerHTML=`<h1>Sổ chi tiêu</h1>
-  <div class="card total" data-act="openAll" style="cursor:pointer"><div class="sm">Quỹ tổng tiền</div><div class="big">${fmt(ti-to)}</div><div class="row sm"><span>Tổng thu: ${fmt(ti)}</span><span>Tổng chi: ${fmt(to)}</span></div>${lent?`<div class="sm" style="margin-top:6px">Đang cho vay (chưa tính vào quỹ): ${fmt(lent)}</div>`:''}</div>
-  <div class="grid">${S.jars.map(j=>j.loan?`<div class="card jar${bal(j)<0?' neg':''}" style="--c:${j.color}" data-act="open" data-id="${j.id}"><span class="ic">${esc(j.icon)}</span><b>${esc(j.name)}</b><div class="bal">${fmt(bal(j))}</div><div class="gt">Lãi đã thu · Gốc ${fmt(j.loan.principal)}</div>${dueLine(j)}</div>`:`<div class="card jar${bal(j)<0?' neg':''}" style="--c:${j.color}" data-act="open" data-id="${j.id}"><span class="ic">${esc(j.icon)}</span><b>${esc(j.name)}</b><div class="bal">${fmt(bal(j))}</div><div class="amts"><button class="amt in" data-act="quick" data-t="in" data-id="${j.id}" aria-label="Thu nhanh">+${fmt(sum(j,'in'))}</button><button class="amt out" data-act="quick" data-t="out" data-id="${j.id}" aria-label="Chi nhanh">−${fmt(sum(j,'out'))}</button></div>${goalBar(j)}</div>`).join('')}</div>
+  <div class="card total" data-act="openAll" style="cursor:pointer"><div class="sm">Quỹ tổng tiền</div><div class="big">${fmt(ti-to)}</div><div class="row sm"><span>Tổng thu: ${fmt(ti)}</span><span>Tổng chi: ${fmt(to)}</span></div></div>
+  <div class="grid">${S.jars.map(j=>j.kind==='lend'?`<div class="card jar${bal(j)<0?' neg':''}" style="--c:${j.color}" data-act="open" data-id="${j.id}"><span class="ic">${esc(j.icon)}</span><b>${esc(j.name)}</b><div class="bal">${fmt(bal(j))}</div><div class="gt">Gốc đang vay ${fmt(lentOf(j))}</div>${lendDue(j)}</div>`:`<div class="card jar${bal(j)<0?' neg':''}" style="--c:${j.color}" data-act="open" data-id="${j.id}"><span class="ic">${esc(j.icon)}</span><b>${esc(j.name)}</b><div class="bal">${fmt(bal(j))}</div><div class="amts"><button class="amt in" data-act="quick" data-t="in" data-id="${j.id}" aria-label="Thu nhanh">+${fmt(sum(j,'in'))}</button><button class="amt out" data-act="quick" data-t="out" data-id="${j.id}" aria-label="Chi nhanh">−${fmt(sum(j,'out'))}</button></div>${goalBar(j)}</div>`).join('')}</div>
   ${S.jars.length?'':'<div class="emp">Chưa có hũ nào</div>'}
-  <div class="acts" style="margin-top:0"><button class="btn p" data-act="addJar">+ Thêm hũ</button><button class="btn" data-act="addLoan">+ Hũ cho vay</button></div>
+  <div class="acts" style="margin-top:0"><button class="btn p" data-act="addJar">+ Thêm hũ</button>${hasL?'':'<button class="btn" data-act="addLend">+ Hũ cho vay</button>'}</div>
   <div class="acts" style="margin-top:18px"><button class="btn" data-act="backup">⬇ Sao lưu</button><button class="btn" data-act="restore">⬆ Khôi phục</button></div>`;
  }
 }
@@ -209,29 +244,38 @@ function findTx(id){for(const j of S.jars){const t=j.tx.find(x=>x.id===id);if(t)
 function goalBar(j){if(!j.goal)return '';const p=Math.round(bal(j)/j.goal*100);return `<div class="gb"><i style="width:${Math.max(0,Math.min(100,p))}%"></i></div><div class="gt">${p}% · mục tiêu ${fmt(j.goal)}</div>`}
 function sheet(h){const m=$('#m'),was=m.classList.contains('on')&&!m.classList.contains('out');clearTimeout(ct);m.classList.remove('out');m.innerHTML=`<div class="sheet${was?' nf':''}" data-act="none">${h}</div>`;m.classList.add('on')}
 function close(){const m=$('#m');if(!m.classList.contains('on'))return;m.classList.add('out');clearTimeout(ct);ct=setTimeout(()=>{m.classList.remove('on','out');m.innerHTML=''},180)}
-function jarForm(j,ln){
- const L=(j&&j.loan)||{},isL=!!(ln||(j&&j.loan));
- tmp={id:j&&j.id,color:j?j.color:COLORS[0],loan:isL,ru:L.ru||'kDay',pm:L.pm||'month',tm:L.tm||'after'};
- const seg=(g,items)=>`<div class="seg">${items.map(x=>`<button class="btn ${tmp[g]===x[0]?'sel':''}" data-act="seg" data-g="${g}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
- const extra=isL?`<label>Số tiền cho vay (gốc, ₫)</label><input id="lp" inputmode="numeric" value="${L.principal||''}" placeholder="VD: 10000000">
- <label>Lãi suất</label><input id="lr" inputmode="decimal" value="${L.rate||''}" placeholder="VD: 3" style="margin-bottom:8px">${seg('ru',[['kDay','nghìn / triệu / ngày'],['pctMonth','% / tháng']])}
- <label>Ngày vay</label><input id="ls" type="date" value="${L.start||today()}">
- <label>Kỳ đóng lãi</label>${seg('pm',[['month','Theo tháng'],['days','Theo số ngày']])}
- <label>Số ngày mỗi kỳ (nếu chọn theo số ngày)</label><input id="ld" inputmode="numeric" value="${L.days||''}" placeholder="VD: 10">
- <label>Cách thu lãi</label>${seg('tm',[['after','Thu lãi sau'],['before','Thu lãi trước']])}`:`<label>Mục tiêu (₫, để trống nếu không có)</label><input id="fg" inputmode="numeric" value="${j&&j.goal?j.goal:''}" placeholder="VD: 10000000">`;
- sheet(`<h2>${j?'Sửa hũ':(isL?'Thêm hũ cho vay':'Thêm hũ')}</h2>
- <label>${isL?'Tên hũ (VD: tên người vay)':'Tên hũ'}</label><input id="fn" maxlength="30" value="${j?esc(j.name):''}" placeholder="${isL?'VD: Anh Nam':'VD: Ăn uống'}">
- <label>Biểu tượng (emoji)</label><input id="fi" maxlength="4" value="${j?esc(j.icon):(isL?'🤝':'💰')}">
- ${extra}
+function jarForm(j){
+ tmp={id:j&&j.id,color:j?j.color:COLORS[0]};
+ const goalF=(j&&j.kind==='lend')?'':`<label>Mục tiêu (₫, để trống nếu không có)</label><input id="fg" inputmode="numeric" value="${j&&j.goal?j.goal:''}" placeholder="VD: 10000000">`;
+ sheet(`<h2>${j?'Sửa hũ':'Thêm hũ'}</h2>
+ <label>Tên hũ</label><input id="fn" maxlength="30" value="${j?esc(j.name):''}" placeholder="VD: Ăn uống">
+ <label>Biểu tượng (emoji)</label><input id="fi" maxlength="4" value="${j?esc(j.icon):'💰'}">
+ ${goalF}
  <label>Màu</label><div class="sw">${COLORS.map(c=>`<button style="--c:${c}" class="${c===tmp.color?'sel':''}" data-act="color" data-c="${c}" aria-label="Màu"></button>`).join('')}</div>
  <div class="err" id="er"></div>
  <div class="row" style="margin-top:8px"><button class="btn w" data-act="close">Hủy</button><button class="btn p w" data-act="saveJar">Lưu</button></div>`);
 }
-function collectForm(j){
- const L=j.loan,di=dueInfo(L);
- tmp={jid:j.id};
- sheet(`<button class="ib xb" data-act="close" aria-label="Đóng">✕</button><h2 style="padding-right:30px">Thu lãi · ${esc(j.name)}</h2>
- <label>Thu lãi đến ngày</label><input id="cd" type="date" value="${di.defTo}" min="${addDays(L.paidTo,1)}">
+const segHtml=(g,items)=>`<div class="seg">${items.map(x=>`<button class="btn ${tmp[g]===x[0]?'sel':''}" data-act="seg" data-g="${g}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+function loanForm(j,c){
+ c=c||{};
+ tmp={jid:j.id,lid:c.id,ru:c.ru||'kDay',pm:c.pm||'month',tm:c.tm||'after'};
+ sheet(`<button class="ib xb" data-act="close" aria-label="Đóng">✕</button><h2 style="padding-right:30px">${c.id?'Sửa hợp đồng':'Hợp đồng vay mới'}</h2>
+ <label>Tên người vay</label><input id="ln" maxlength="30" value="${esc(c.name||'')}" placeholder="VD: Anh Nam">
+ <label>Số tiền cho vay (gốc, ₫)</label><input id="lp" inputmode="numeric" value="${c.principal||''}" placeholder="VD: 10000000">
+ <label>Lãi suất</label><input id="lr" inputmode="decimal" value="${c.rate||''}" placeholder="VD: 3" style="margin-bottom:8px">${segHtml('ru',[['kDay','nghìn / triệu / ngày'],['pctMonth','% / tháng']])}
+ <label>Ngày vay</label><input id="ls" type="date" value="${c.start||today()}">
+ <label>Kỳ đóng lãi</label>${segHtml('pm',[['month','Theo tháng'],['days','Theo số ngày']])}
+ <label>Số ngày mỗi kỳ (nếu chọn theo số ngày)</label><input id="ld" inputmode="numeric" value="${c.days||''}" placeholder="VD: 10">
+ <label>Cách thu lãi</label>${segHtml('tm',[['after','Thu lãi sau'],['before','Thu lãi trước']])}
+ <div class="mut" style="margin-top:8px">${c.id?'':'Tạo hợp đồng sẽ ghi một khoản chi bằng số tiền gốc vào hũ cho vay.'}</div>
+ <div class="err" id="er"></div>
+ <div class="row" style="margin-top:8px"><button class="btn w" data-act="close">Hủy</button><button class="btn p w" data-act="saveC">Lưu</button></div>`);
+}
+function collectForm(j,c){
+ const di=dueInfo(c);
+ tmp={jid:j.id,lid:c.id};
+ sheet(`<button class="ib xb" data-act="close" aria-label="Đóng">✕</button><h2 style="padding-right:30px">Thu lãi · ${esc(c.name)}</h2>
+ <label>Thu lãi đến ngày</label><input id="cd" type="date" value="${di.defTo}" min="${addDays(c.paidTo,1)}">
  <div class="mut" id="ci" style="margin-top:6px"></div>
  <label>Số tiền lãi (₫)</label><input id="ca" inputmode="numeric">
  <div class="err" id="er"></div>
@@ -239,7 +283,7 @@ function collectForm(j){
  refreshCollect();
 }
 function refreshCollect(){
- const j=jar(tmp.jid),L=j.loan,to=$('#cd').value;
+ const j=jar(tmp.jid),L=j.loans.find(x=>x.id===tmp.lid),to=$('#cd').value;
  if(!to||to<=L.paidTo){$('#ci').textContent='Chọn ngày sau '+dstr(L.paidTo);$('#ca').value='';return}
  const n=daysBetween(L.paidTo,to),early=to<nextB(L,L.paidTo);
  $('#ci').textContent=`Từ ${dstr(L.paidTo)} đến ${dstr(to)} · ${n} ngày`+(early?' · chưa tới kỳ, tính theo số ngày thực tế':'');
@@ -279,35 +323,46 @@ document.addEventListener('click',e=>{
  else if(a==='openAll'){flt={k:'all',from:'',to:''};view='all';render();scrollTo(0,0)}
  else if(a==='flt'){const k=b.dataset.k;flt.k=k;if(k==='range'&&!flt.from&&!flt.to){flt.from=today().slice(0,8)+'01';flt.to=today()}render()}
  else if(a==='addJar')jarForm();
- else if(a==='addLoan')jarForm(null,true);
+ else if(a==='addLend'){const j={id:uid(),name:'Cho vay',icon:'🤝',color:COLORS[2],kind:'lend',goal:0,loans:[],tx:[]};S.jars.push(j);save();flt={k:'all',from:'',to:''};view=j.id;render();scrollTo(0,0)}
  else if(a==='editJar')jarForm(jar(id));
  else if(a==='seg'){tmp[b.dataset.g]=b.dataset.v;b.parentElement.querySelectorAll('.btn').forEach(x=>x.classList.toggle('sel',x===b))}
  else if(a==='color'){tmp.color=b.dataset.c;document.querySelectorAll('.sw button').forEach(x=>x.classList.toggle('sel',x===b))}
  else if(a==='saveJar'){
-  const n=$('#fn').value.trim(),ic=$('#fi').value.trim()||(tmp.loan?'🤝':'💰');
+  const n=$('#fn').value.trim(),ic=$('#fi').value.trim()||'💰';
   if(!n){$('#er').textContent='Hãy nhập tên hũ.';return}
-  if(tmp.loan){
-   const p=parseInt(String($('#lp').value).replace(/\D/g,''),10)||0,r=parseFloat(String($('#lr').value).replace(',','.'))||0,st=$('#ls').value,dy=parseInt($('#ld').value,10)||0;
-   if(!p){$('#er').textContent='Hãy nhập số tiền cho vay.';return}
-   if(!(r>0)){$('#er').textContent='Hãy nhập lãi suất.';return}
-   if(!st){$('#er').textContent='Hãy chọn ngày vay.';return}
-   if(tmp.pm==='days'&&dy<1){$('#er').textContent='Hãy nhập số ngày mỗi kỳ.';return}
-   const old=tmp.id&&jar(tmp.id).loan;
-   const loan={principal:p,rate:r,ru:tmp.ru,start:st,pm:tmp.pm,days:dy,tm:tmp.tm,paidTo:old?(old.paidTo<st?st:old.paidTo):st};
-   if(tmp.id)Object.assign(jar(tmp.id),{name:n,icon:ic,color:tmp.color,goal:0,loan});
-   else S.jars.push({id:uid(),name:n,icon:ic,color:tmp.color,goal:0,loan,tx:[]});
-   save();close();render();return}
-  const g=parseInt(String($('#fg').value).replace(/\D/g,''),10)||0;
+  const g=$('#fg')?(parseInt(String($('#fg').value).replace(/\D/g,''),10)||0):0;
   if(tmp.id){Object.assign(jar(tmp.id),{name:n,icon:ic,color:tmp.color,goal:g})}
   else S.jars.push({id:uid(),name:n,icon:ic,color:tmp.color,goal:g,tx:[]});
   save();close();render();
  }
- else if(a==='collect')collectForm(jar(id));
+ else if(a==='addC')loanForm(jar(view));
+ else if(a==='editC'){const j=jar(view);loanForm(j,j.loans.find(x=>x.id===id))}
+ else if(a==='saveC'){
+  const j=jar(tmp.jid),n=$('#ln').value.trim(),p=parseInt(String($('#lp').value).replace(/\D/g,''),10)||0,r=parseFloat(String($('#lr').value).replace(',','.'))||0,st=$('#ls').value,dy=parseInt($('#ld').value,10)||0;
+  if(!n){$('#er').textContent='Hãy nhập tên người vay.';return}
+  if(!p){$('#er').textContent='Hãy nhập số tiền cho vay.';return}
+  if(!(r>0)){$('#er').textContent='Hãy nhập lãi suất.';return}
+  if(!st){$('#er').textContent='Hãy chọn ngày vay.';return}
+  if(tmp.pm==='days'&&dy<1){$('#er').textContent='Hãy nhập số ngày mỗi kỳ.';return}
+  const f={name:n,principal:p,rate:r,ru:tmp.ru,start:st,pm:tmp.pm,days:dy,tm:tmp.tm};
+  if(tmp.lid){
+   const c=j.loans.find(x=>x.id===tmp.lid);Object.assign(c,f);if(c.paidTo<st)c.paidTo=st;
+   const d=j.tx.find(x=>x.lid===c.id&&x.disb);if(d){d.amt=p;d.date=st;d.note='Cho vay '+n}
+  }else{
+   const cid=uid();j.loans.push({id:cid,...f,paidTo:st});
+   j.tx.push({id:uid(),type:'out',amt:p,note:'Cho vay '+n,date:st,lid:cid,disb:true});
+  }
+  save();close();render();
+ }
+ else if(a==='cMenu')sheet(`<h2>Hợp đồng</h2><div class="acts"><button class="btn" data-act="editC" data-id="${id}">✏️ Sửa</button>${(jar(view).loans.find(x=>x.id===id)||{}).closed?'':`<button class="btn" data-act="settle" data-id="${id}">✔ Tất toán</button>`}<button class="btn out2" data-act="delC" data-id="${id}">🗑️ Xóa</button></div><button class="btn w" data-act="close">Đóng</button>`);
+ else if(a==='settle'){const j=jar(view),c=j.loans.find(x=>x.id===id);ask(`Tất toán hợp đồng “${esc(c.name)}”? App sẽ ghi thu lại ${fmt(c.principal)} tiền gốc vào hũ. Hãy thu nốt lãi trước nếu còn.`,()=>{j.tx.push({id:uid(),type:'in',amt:c.principal,note:'Thu gốc '+c.name,date:today(),lid:c.id,set:true});c.closed=true},'Tất toán')}
+ else if(a==='delC'){const j=jar(view),c=j.loans.find(x=>x.id===id);ask(`Xóa hợp đồng “${esc(c.name)}” cùng mọi giao dịch của nó (cho vay, thu lãi, thu gốc)? Không thể hoàn tác.`,()=>{j.loans=j.loans.filter(x=>x.id!==id);j.tx=j.tx.filter(t=>t.lid!==id)})}
+ else if(a==='collect'){const j=jar(view);collectForm(j,j.loans.find(x=>x.id===id))}
  else if(a==='doCollect'){
-  const j=jar(tmp.jid),L=j.loan,to=$('#cd').value,amt=parseInt(String($('#ca').value).replace(/\D/g,''),10);
+  const j=jar(tmp.jid),L=j.loans.find(x=>x.id===tmp.lid),to=$('#cd').value,amt=parseInt(String($('#ca').value).replace(/\D/g,''),10);
   if(!to||to<=L.paidTo){$('#er').textContent='Chọn ngày sau '+dstr(L.paidTo);return}
   if(!amt){$('#er').textContent='Số tiền lãi phải lớn hơn 0.';return}
-  j.tx.push({id:uid(),type:'in',amt,note:'Thu lãi '+dstr(L.paidTo)+' → '+dstr(to),date:today(),cov:[L.paidTo,to]});
+  j.tx.push({id:uid(),type:'in',amt,note:'Thu lãi · '+L.name,date:today(),lid:L.id,cov:[L.paidTo,to]});
   L.paidTo=to;save();close();render();
  }
  else if(a==='delJar'){const j=jar(id);ask(`Xóa hũ “${esc(j.name)}” cùng ${j.tx.length} giao dịch? Không thể hoàn tác.`,()=>{S.jars=S.jars.filter(x=>x.id!==id);view=null})}
@@ -316,7 +371,9 @@ document.addEventListener('click',e=>{
  else if(a==='key'){const q=(tmp.q+b.dataset.k).replace(/^0+/,'');if(q.length<=12){tmp.q=q;showQ()}}
  else if(a==='kclr'){tmp.q='';showQ()}
  else if(a==='kok'){const amt=+tmp.q;if(!amt)return;jar(tmp.jid).tx.push({id:uid(),type:tmp.type,amt,note:$('#qn').value.trim(),date:today()});save();close();render()}
- else if(a==='txMenu')sheet(`<h2>Giao dịch</h2><div class="acts"><button class="btn" data-act="editTx" data-id="${id}">✏️ Sửa</button><button class="btn out2" data-act="delTx" data-id="${id}">🗑️ Xóa</button></div><button class="btn w" data-act="close">Đóng</button>`);
+ else if(a==='txMenu'){const f=findTx(id);
+  if(f.t&&f.t.disb)sheet(`<h2>Giao dịch</h2><p class="mut">Khoản chi này được tạo từ hợp đồng vay. Muốn sửa hoặc xóa, hãy dùng nút ✏️ ở hợp đồng.</p><button class="btn w" data-act="close">Đóng</button>`);
+  else sheet(`<h2>Giao dịch</h2><div class="acts"><button class="btn" data-act="editTx" data-id="${id}">✏️ Sửa</button><button class="btn out2" data-act="delTx" data-id="${id}">🗑️ Xóa</button></div><button class="btn w" data-act="close">Đóng</button>`)}
  else if(a==='editTx')txForm(findTx(id).t);
  else if(a==='type'){tmp.type=b.dataset.t;document.querySelectorAll('.seg .btn').forEach(x=>x.classList.toggle('sel',x.dataset.t===tmp.type))}
  else if(a==='saveTx'){
@@ -327,7 +384,7 @@ document.addEventListener('click',e=>{
   if(tmp.id)Object.assign(j.tx.find(t=>t.id===tmp.id),o);else j.tx.push({id:uid(),...o});
   save();close();render();
  }
- else if(a==='delTx'){ask('Xóa giao dịch này?',()=>{const f=findTx(id),j=f.j,t=f.t;j.tx=j.tx.filter(x=>x.id!==id);if(t.cov&&j.loan&&j.loan.paidTo===t.cov[1])j.loan.paidTo=t.cov[0]})}
+ else if(a==='delTx'){ask('Xóa giao dịch này?',()=>{const f=findTx(id),j=f.j,t=f.t;j.tx=j.tx.filter(x=>x.id!==id);const c=t.lid&&j.loans&&j.loans.find(x=>x.id===t.lid);if(c){if(t.cov&&c.paidTo===t.cov[1])c.paidTo=t.cov[0];if(t.set)c.closed=false}})}
  else if(a==='yes'){if(pending)pending();pending=null;save();close();render()}
  else if(a==='backup')doBackup();
  else if(a==='copyBk'){const t=$('#bt');t.focus();t.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}b.textContent=ok?'Đã sao chép ✓':'Hãy giữ chạm ô trên để chọn và sao chép'}
@@ -336,7 +393,7 @@ document.addEventListener('click',e=>{
   let o=null;try{o=JSON.parse($('#rt').value)}catch(e){}
   const d=o&&(o.data||o);
   if(!validJars(d)){$('#er').textContent='Nội dung không hợp lệ. Hãy dán đúng bản sao lưu.';return}
-  ask(`Thay toàn bộ dữ liệu hiện tại bằng bản sao lưu (${d.jars.length} hũ)?`,()=>{S={jars:d.jars};view=null},'Khôi phục');
+  ask(`Thay toàn bộ dữ liệu hiện tại bằng bản sao lưu (${d.jars.length} hũ)?`,()=>{S={jars:d.jars};migrate();view=null},'Khôi phục');
  }
 });
 document.addEventListener('change',e=>{
@@ -346,6 +403,7 @@ document.addEventListener('focusin',e=>{if(e.target.id==='qn'){const b=$('.xn');
 document.addEventListener('focusout',e=>{if(e.target.id==='qn')setTimeout(()=>{const b=$('.xn');if(b&&document.activeElement.id!=='qn')b.classList.remove('on')},300)});
 document.addEventListener('mousedown',e=>{if(e.target.closest('.xn'))e.preventDefault()});
 window.goBack=()=>{const m=$('#m');if(m.classList.contains('on')){close();return true}if(view){view=null;render();return true}return false};
+migrate();
 render();
 </script>
 </body>
