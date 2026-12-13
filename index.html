@@ -130,14 +130,22 @@ const bnd=(L,k)=>k===0?L.start:(L.pm==='month'?addMonths(L.start,k):addDays(L.st
 function idxB(L,d){let k=0;while(bnd(L,k)<=d&&k<6000)k++;return k}
 const nextB=(L,d)=>bnd(L,idxB(L,d));
 const perDay=L=>L.ru==='kDay'?L.principal*L.rate/1000:L.principal*L.rate/100/30;
-const periodAmt=(L,a,b)=>(L.ru==='pctMonth'&&L.pm==='month')?L.principal*L.rate/100:perDay(L)*daysBetween(a,b);
+/* Kỳ theo tháng: mỗi tháng luôn tính đủ 30 ngày dù tháng có 28, 29, 30 hay 31 ngày */
+const periodAmt=(L,a,b)=>L.pm==='month'?perDay(L)*30:perDay(L)*daysBetween(a,b);
 function interest0(L,from,to){
  if(to<=from)return 0;
  let tot=0,cur=from,g=0;
  while(cur<to&&g++<6000){
-  const k=idxB(L,cur),nb=bnd(L,k),pb=bnd(L,k-1);
-  if(to>=nb){tot+=(cur===pb)?periodAmt(L,pb,nb):perDay(L)*daysBetween(cur,nb);cur=nb}
-  else{tot+=perDay(L)*daysBetween(cur,to);cur=to}
+  const k=idxB(L,cur),nb=bnd(L,k),pb=bnd(L,k-1),mo=L.pm==='month',el=daysBetween(pb,cur);
+  if(to>=nb){
+   if(cur===pb)tot+=periodAmt(L,pb,nb);
+   else tot+=perDay(L)*(mo?Math.max(0,30-el):daysBetween(cur,nb));
+   cur=nb;
+  }else{
+   const dd=daysBetween(cur,to);
+   tot+=perDay(L)*(mo?Math.max(0,Math.min(dd,30-el)):dd);
+   cur=to;
+  }
  }
  return Math.round(tot)}
 const pAt=(L,d)=>(L.p0||L.principal)-(L.pp||[]).filter(x=>x.date<=d).reduce((a,x)=>a+x.amt,0);
@@ -320,9 +328,9 @@ function loanForm(j,c){
  sheet(`<button class="ib xb" data-act="close" aria-label="Đóng">✕</button><h2 style="padding-right:30px">${c.id?'Sửa hợp đồng lãi đứng':'Vay lãi đứng mới'}</h2>
  <label>Tên người vay</label><input id="ln" maxlength="30" value="${esc(c.name||'')}" placeholder="VD: Anh Nam">
  <label>Số tiền cho vay (gốc ban đầu, ₫)</label><input id="lp" inputmode="numeric" value="${c.p0||c.principal||''}" placeholder="VD: 10000000">
- <label>Lãi suất</label><input id="lr" inputmode="decimal" value="${c.rate||''}" placeholder="VD: 3" style="margin-bottom:8px">${segHtml('ru',[['kDay','nghìn / triệu / ngày'],['pctMonth','% / tháng']])}
+ <label>Lãi suất (mặc định 1.5 nghìn/triệu/ngày)</label><input id="lr" inputmode="decimal" value="${c.rate||(c.id?'':'1.5')}" placeholder="VD: 1.5" style="margin-bottom:8px">${segHtml('ru',[['kDay','nghìn / triệu / ngày'],['pctMonth','% / tháng']])}
  <label>Ngày vay</label><input id="ls" type="date" value="${c.start||today()}">
- <label>Kỳ đóng lãi</label>${segHtml('pm',[['month','Theo tháng'],['days','Theo số ngày']])}
+ <label>Kỳ đóng lãi</label>${segHtml('pm',[['month','Theo tháng (mỗi tháng tính đủ 30 ngày)'],['days','Theo số ngày']])}
  <label>Số ngày mỗi kỳ (nếu chọn theo số ngày)</label><input id="ld" inputmode="numeric" value="${c.days||''}" placeholder="VD: 10">
  <label>Cách thu lãi</label>${segHtml('tm',[['after','Thu lãi sau'],['before','Thu lãi trước']])}
  <div class="mut" style="margin-top:8px">${c.id?'':'Tạo hợp đồng sẽ ghi một khoản chi bằng số tiền gốc vào hũ cho vay.'}</div>
