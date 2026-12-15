@@ -314,7 +314,7 @@ function gopCard(j,c){
  ${c.fee?`<div class="row"><span class="mut">Phí</span><b>${fmt(c.fee)}</b></div>`:''}
  <div class="row"><span class="mut">Tổng phải thu · lời dự kiến</span><b>${fmt(full)} · ${fmt(full-c.principal+(c.fee||0))}</b></div>
  <div class="row"><span class="mut">Ngày vay → kết thúc</span><b>${dstr(c.start).slice(0,5)} → ${dstr(g.end)}</b></div>
- <button class="gprog" style="--p:${Math.round(g.n/g.ed*100)}%" data-act="gDays" data-id="${c.id}" aria-label="Xem các ngày đã góp"><i></i><span>${g.n}/${g.ed}</span></button>
+ <button class="gprog" style="--p:${Math.round((g.n+(c.pre||0))/c.days*100)}%" data-act="gDays" data-id="${c.id}" aria-label="Xem các ngày đã góp"><i></i><span>${g.n+(c.pre||0)}/${c.days}</span></button>
  <div class="row sm" style="margin-top:6px"><span>Đã thu ${fmt(g.all)}</span><span>Còn ${fmt(g.left)}</span></div>
  <div class="row sm">${st}</div>
  <div class="acts" style="margin:10px 0 0"><button class="btn p" data-act="collect" data-id="${c.id}">Thu tiền góp</button><button class="btn" data-act="roll" data-id="${c.id}">Thối đảo</button></div></div>`}
@@ -334,7 +334,7 @@ function gopSheet(j,c){
   rows+=`<div class="tx" style="padding-right:0"><div class="m"><div>Ngày ${k} · ${dstr(due).slice(0,5)}</div></div><b class="${cls}" style="font-size:14px">${txt}</b></div>`;
  }
  sheet(`<button class="ib xb" data-act="close" aria-label="Đóng">✕</button><h2 style="padding-right:30px">Ngày góp · ${esc(c.name)}</h2>
- <div class="mut">Đã góp ${n}/${ed} ngày · ${fmt(paid+pa)} / ${fmt(c.daily*c.days)}</div>
+ <div class="mut">Đã góp ${n+(c.pre||0)}/${c.days} ngày · ${fmt(paid+pa)} / ${fmt(c.daily*c.days)}</div>
  <div style="margin-top:8px">${rows}</div>`);
 }
 function contractCard(j,c){
