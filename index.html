@@ -48,6 +48,8 @@ button{font:inherit;cursor:pointer;outline:none;-webkit-user-select:none;user-se
 .total,.jar{transition:transform .15s ease}
 .total:active{transform:scale(.985)}
 .jar:active:not(:has(.amt:active)){transform:scale(.98)}
+.jar{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.jar.drag{position:relative;z-index:30;box-shadow:0 14px 30px rgba(0,0,0,.28);opacity:.96}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .acts .btn{flex:1;white-space:nowrap}
 .tx{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd)}
@@ -129,6 +131,7 @@ const K='so_chi_tieu_hu_v1',KC='so_tay_don_gian_v1';
 const defFlt=()=>({k:'day',from:'',to:''});
 let S=null,view=null,tmp={},pending=null,flt=defFlt(),lt='lai';
 let lastKey=null,pt=0,ct=0;
+let dg=null,dgT=0,dgFlag=0,dgPos=null;
 try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 if(!S||!Array.isArray(S.jars)){S={jars:[
  {id:'j1',name:'Thiết yếu',icon:'🏠',color:COLORS[0],tx:[]},
@@ -573,7 +576,7 @@ document.addEventListener('click',e=>{
  const a=b.dataset.act,id=b.dataset.id;
  if(a==='none')return;
  if(a==='close'){if(b.id==='m'&&e.target!==b)return;close();return}
- if(a==='open'){flt=defFlt();view=id;render();scrollTo(0,0)}
+ if(a==='open'){if(Date.now()-dgFlag<700)return;flt=defFlt();view=id;render();scrollTo(0,0)}
  else if(a==='late')lateSheet();
  else if(a==='payC'){
   const j=jar(b.dataset.j),c=j&&j.loans.find(x=>x.id===id);if(!c||c.closed)return;
@@ -721,6 +724,58 @@ document.addEventListener('change',e=>{
 document.addEventListener('focusin',e=>{if(e.target.id==='qn'){const b=$('.xn');if(b)b.classList.add('on')}});
 document.addEventListener('focusout',e=>{if(e.target.id==='qn')setTimeout(()=>{const b=$('.xn');if(b&&document.activeElement.id!=='qn')b.classList.remove('on')},300)});
 document.addEventListener('mousedown',e=>{if(e.target.closest('.xn'))e.preventDefault()});
+
+/* Ấn giữ một hũ ở màn hình chính để kéo đổi vị trí */
+function dgStart(el){
+ const r=el.getBoundingClientRect();
+ dg={el,ox:dgPos.x-r.left,oy:dgPos.y-r.top};
+ el.classList.add('drag');el.style.transition='none';el.style.pointerEvents='none';
+ try{navigator.vibrate&&navigator.vibrate(18)}catch(e){}
+ dgMove(dgPos.x,dgPos.y);
+}
+function dgPlace(x,y){
+ const el=dg.el;
+ el.style.transform='none';
+ const r=el.getBoundingClientRect();
+ el.style.transform='translate('+(x-dg.ox-r.left)+'px,'+(y-dg.oy-r.top)+'px) scale(1.04)';
+}
+function dgMove(x,y){
+ const el=dg.el;
+ dgPlace(x,y);
+ const u=document.elementFromPoint(x,y),tg=u&&u.closest('.grid .jar');
+ if(tg&&tg!==el){
+  const g=el.parentNode,kids=[...g.children];
+  if(kids.indexOf(el)<kids.indexOf(tg))g.insertBefore(el,tg.nextSibling);else g.insertBefore(el,tg);
+  dgPlace(x,y);
+ }
+}
+function dgEnd(){
+ if(!dg)return;
+ const ids=[...document.querySelectorAll('.grid .jar')].map(x=>x.dataset.id);
+ dg.el.style.cssText='';dg.el.classList.remove('drag');
+ S.jars.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));save();
+ dg=null;dgFlag=Date.now();render();
+}
+document.addEventListener('touchstart',e=>{
+ if(view||document.body.classList.contains('locked')||$('#m').classList.contains('on')||e.touches.length>1)return;
+ const c=e.target.closest('.grid .jar');
+ if(!c||e.target.closest('.amt'))return;
+ const t=e.touches[0];
+ dgPos={sx:t.clientX,sy:t.clientY,x:t.clientX,y:t.clientY};
+ clearTimeout(dgT);
+ dgT=setTimeout(()=>{dgT=0;if(dgPos&&!dg)dgStart(c)},450);
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+ const t=e.touches[0];
+ if(dgPos){dgPos.x=t.clientX;dgPos.y=t.clientY}
+ if(dg){e.preventDefault();dgMove(t.clientX,t.clientY);return}
+ if(dgT&&dgPos&&(Math.abs(t.clientX-dgPos.sx)>8||Math.abs(t.clientY-dgPos.sy)>8)){clearTimeout(dgT);dgT=0}
+},{passive:false});
+const dgStop=()=>{clearTimeout(dgT);dgT=0;if(dg)dgEnd();dgPos=null};
+document.addEventListener('touchend',dgStop,{passive:true});
+document.addEventListener('touchcancel',dgStop,{passive:true});
+document.addEventListener('contextmenu',e=>{if(e.target.closest('.jar'))e.preventDefault()});
+
 window.goBack=()=>{
  if(document.body.classList.contains('locked')){const cm=$('#cm');if(cm.classList.contains('on')){cmClose();return true}return false}
  const m=$('#m');if(m.classList.contains('on')){close();return true}
