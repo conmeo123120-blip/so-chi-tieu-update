@@ -126,6 +126,7 @@ body.locked #cover{display:block}
 <div id="app"></div>
 <div id="m" data-act="close"></div>
 <script>
+const APPV=18;
 const COLORS=['#2f9e77','#3b82c4','#e0a030','#d0453a','#8e5bc4','#e0709a','#6b7b8c'];
 const K='so_chi_tieu_hu_v1',KC='so_tay_don_gian_v1';
 const defFlt=()=>({k:'day',from:'',to:''});
@@ -422,7 +423,8 @@ function draw(){
   <div class="grid">${S.jars.map(j=>j.kind==='lend'?`<div class="card jar${bal(j)<0?' neg':''}" style="--c:${j.color}" data-act="open" data-id="${j.id}"><span class="ic">${esc(j.icon)}</span><b>${esc(j.name)}</b><div class="bal">${fmt(bal(j))}</div><div class="gt">Gốc đang vay ${fmt(lentOf(j))}</div>${lendDue(j)}</div>`:`<div class="card jar${bal(j)<0?' neg':''}" style="--c:${j.color}" data-act="open" data-id="${j.id}"><span class="ic">${esc(j.icon)}</span><b>${esc(j.name)}</b><div class="bal">${fmt(bal(j))}</div><div class="amts"><button class="amt in" data-act="quick" data-t="in" data-id="${j.id}" aria-label="Thu nhanh">+${fmt(sum(j,'in'))}</button><button class="amt out" data-act="quick" data-t="out" data-id="${j.id}" aria-label="Chi nhanh">−${fmt(sum(j,'out'))}</button></div>${goalBar(j)}</div>`).join('')}</div>
   ${S.jars.length?'':'<div class="emp">Chưa có hũ nào</div>'}
   <div class="acts" style="margin-top:0"><button class="btn p" data-act="addJar">+ Thêm hũ</button>${hasL?'':'<button class="btn" data-act="addLend">+ Hũ cho vay</button>'}</div>
-  <div class="acts" style="margin-top:18px"><button class="btn" data-act="backup">⬇ Sao lưu</button><button class="btn" data-act="restore">⬆ Khôi phục</button></div>`;
+  <div class="acts" style="margin-top:18px"><button class="btn" data-act="backup">⬇ Sao lưu</button><button class="btn" data-act="restore">⬆ Khôi phục</button></div>
+  <div class="mut" style="text-align:center;margin-top:6px">Phiên bản ${APPV}</div>`;
  }
 }
 function weekRange(){const n=new Date(today()+'T00:00:00'),s=new Date(n);s.setDate(n.getDate()-(n.getDay()+6)%7);const e=new Date(s);e.setDate(s.getDate()+6);const f=x=>new Date(x-x.getTimezoneOffset()*6e4).toISOString().slice(0,10);return [f(s),f(e)]}
@@ -593,6 +595,7 @@ document.addEventListener('click',e=>{
  else if(a==='addJar')jarForm();
  else if(a==='addLend'){const j={id:uid(),name:'Cho vay',icon:'🤝',color:COLORS[2],kind:'lend',goal:0,loans:[],tx:[]};S.jars.push(j);save();flt=defFlt();view=j.id;render();scrollTo(0,0)}
  else if(a==='editJar')jarForm(jar(id));
+ else if(a==='jmove'){const i=S.jars.findIndex(x=>x.id===id),k=i+(+b.dataset.d);if(i>=0&&k>=0&&k<S.jars.length){const t=S.jars[i];S.jars[i]=S.jars[k];S.jars[k]=t;save()}close();render()}
  else if(a==='seg'){tmp[b.dataset.g]=b.dataset.v;b.parentElement.querySelectorAll('.btn').forEach(x=>x.classList.toggle('sel',x===b))}
  else if(a==='color'){tmp.color=b.dataset.c;document.querySelectorAll('.sw button').forEach(x=>x.classList.toggle('sel',x===b))}
  else if(a==='saveJar'){
@@ -686,7 +689,7 @@ document.addEventListener('click',e=>{
   syncAll(j);save();close();render();
  }
  else if(a==='delJar'){const j=jar(id);ask(`Xóa hũ “${esc(j.name)}” cùng ${j.tx.length} giao dịch? Không thể hoàn tác.`,()=>{S.jars=S.jars.filter(x=>x.id!==id);view=null})}
- else if(a==='jarMenu')sheet(`<h2>Hũ</h2><div class="acts"><button class="btn" data-act="editJar" data-id="${id}">✏️ Sửa hũ</button><button class="btn out2" data-act="delJar" data-id="${id}">🗑️ Xóa hũ</button></div><button class="btn w" data-act="close">Đóng</button>`);
+ else if(a==='jarMenu')sheet(`<h2>Hũ</h2><div class="acts"><button class="btn" data-act="editJar" data-id="${id}">✏️ Sửa hũ</button><button class="btn out2" data-act="delJar" data-id="${id}">🗑️ Xóa hũ</button></div><div class="acts" style="margin-top:0"><button class="btn" data-act="jmove" data-id="${id}" data-d="-1">⬆ Lên trước</button><button class="btn" data-act="jmove" data-id="${id}" data-d="1">⬇ Xuống sau</button></div><button class="btn w" data-act="close">Đóng</button>`);
  else if(a==='addTx')txForm(null,b.dataset.t);
  else if(a==='key'){const q=(tmp.q+b.dataset.k).replace(/^0+/,'');if(q.length<=12){tmp.q=q;showQ()}}
  else if(a==='kclr'){tmp.q='';showQ()}
@@ -729,7 +732,7 @@ document.addEventListener('mousedown',e=>{if(e.target.closest('.xn'))e.preventDe
 function dgStart(el){
  const r=el.getBoundingClientRect();
  dg={el,ox:dgPos.x-r.left,oy:dgPos.y-r.top};
- el.classList.add('drag');el.style.transition='none';el.style.pointerEvents='none';
+ el.classList.add('drag');el.style.transition='none';
  try{navigator.vibrate&&navigator.vibrate(18)}catch(e){}
  dgMove(dgPos.x,dgPos.y);
 }
@@ -742,7 +745,10 @@ function dgPlace(x,y){
 function dgMove(x,y){
  const el=dg.el;
  dgPlace(x,y);
- const u=document.elementFromPoint(x,y),tg=u&&u.closest('.grid .jar');
+ el.style.pointerEvents='none';
+ const u=document.elementFromPoint(x,y);
+ el.style.pointerEvents='';
+ const tg=u&&u.closest('.grid .jar');
  if(tg&&tg!==el){
   const g=el.parentNode,kids=[...g.children];
   if(kids.indexOf(el)<kids.indexOf(tg))g.insertBefore(el,tg.nextSibling);else g.insertBefore(el,tg);
@@ -763,18 +769,19 @@ document.addEventListener('touchstart',e=>{
  const t=e.touches[0];
  dgPos={sx:t.clientX,sy:t.clientY,x:t.clientX,y:t.clientY};
  clearTimeout(dgT);
- dgT=setTimeout(()=>{dgT=0;if(dgPos&&!dg)dgStart(c)},450);
+ dgT=setTimeout(()=>{dgT=0;if(dgPos&&!dg)dgStart(c)},400);
 },{passive:true});
 document.addEventListener('touchmove',e=>{
  const t=e.touches[0];
  if(dgPos){dgPos.x=t.clientX;dgPos.y=t.clientY}
- if(dg){e.preventDefault();dgMove(t.clientX,t.clientY);return}
+ if(dg){if(e.cancelable)e.preventDefault();dgMove(t.clientX,t.clientY);return}
  if(dgT&&dgPos&&(Math.abs(t.clientX-dgPos.sx)>8||Math.abs(t.clientY-dgPos.sy)>8)){clearTimeout(dgT);dgT=0}
 },{passive:false});
 const dgStop=()=>{clearTimeout(dgT);dgT=0;if(dg)dgEnd();dgPos=null};
 document.addEventListener('touchend',dgStop,{passive:true});
 document.addEventListener('touchcancel',dgStop,{passive:true});
-document.addEventListener('contextmenu',e=>{if(e.target.closest('.jar'))e.preventDefault()});
+document.addEventListener('contextmenu',e=>{if(dg||dgPos||e.target.closest('.jar'))e.preventDefault()});
+document.addEventListener('selectstart',e=>{if(dg||dgPos)e.preventDefault()});
 
 window.goBack=()=>{
  if(document.body.classList.contains('locked')){const cm=$('#cm');if(cm.classList.contains('on')){cmClose();return true}return false}
